@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Python Syntax Highlighter</title>
+    <style>
+    body { background-color: #1E1E1E; color: #D4D4D4;
+           font-family: "Consolas", "Monaco", monospace; }
+    pre  { margin: 0; padding: 1em; font-size: 14px; line-height: 1.5; }
+    .keyword    { color: #C586C0; }
+    .builtin    { color: #DCDCAA; }
+    .identifier { color: #9CDCFE; }
+    .number     { color: #B5CEA8; }
+    .string     { color: #CE9178; }
+    .operator   { color: #D4D4D4; }
+    .comment    { color: #6A9955; font-style: italic; }
+    .delimiter  { color: #FFD700; }
+    .error      { color: #F44747;
+                  text-decoration: underline wavy #F44747; }
+    .result     { color: #4EC9B0; font-style: italic; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<pre><span class="comment"># Intentional syntax errors to demonstrate red error highlighting</span>
+<span class="identifier">x</span> <span class="operator">=</span> <span class="number">3</span> <span class="error">+</span>
+<span class="identifier">y</span> <span class="operator">=</span> <span class="error">(</span><span class="number">4</span> <span class="operator">*</span> <span class="number">5</span>
+<span class="identifier">z</span> <span class="operator">=</span> <span class="error">=</span> <span class="number">7</span>
+</pre>
+</body>
+</html>

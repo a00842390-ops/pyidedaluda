@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Python Syntax Highlighter</title>
+    <style>
+    body { background-color: #1E1E1E; color: #D4D4D4;
+           font-family: "Consolas", "Monaco", monospace; }
+    pre  { margin: 0; padding: 1em; font-size: 14px; line-height: 1.5; }
+    .keyword    { color: #C586C0; }
+    .builtin    { color: #DCDCAA; }
+    .identifier { color: #9CDCFE; }
+    .number     { color: #B5CEA8; }
+    .string     { color: #CE9178; }
+    .operator   { color: #D4D4D4; }
+    .comment    { color: #6A9955; font-style: italic; }
+    .delimiter  { color: #FFD700; }
+    .error      { color: #F44747;
+                  text-decoration: underline wavy #F44747; }
+    .result     { color: #4EC9B0; font-style: italic; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<pre><span class="comment"># User-defined functions, including recursion</span>
+<span class="keyword">def</span> <span class="identifier">square</span><span class="delimiter">(</span><span class="identifier">n</span><span class="delimiter">)</span><span class="delimiter">:</span>
+    <span class="keyword">return</span> <span class="identifier">n</span> <span class="operator">*</span> <span class="identifier">n</span>
+
+<span class="keyword">def</span> <span class="identifier">factorial</span><span class="delimiter">(</span><span class="identifier">n</span><span class="delimiter">)</span><span class="delimiter">:</span>
+    <span class="keyword">if</span> <span class="identifier">n</span> <span class="operator">&lt;=</span> <span class="number">1</span><span class="delimiter">:</span>
+        <span class="keyword">return</span> <span class="number">1</span>
+    <span class="keyword">return</span> <span class="identifier">n</span> <span class="operator">*</span> <span class="identifier">factorial</span><span class="delimiter">(</span><span class="identifier">n</span> <span class="operator">-</span> <span class="number">1</span><span class="delimiter">)</span>
+
+<span class="identifier">square</span><span class="delimiter">(</span><span class="number">6</span><span class="delimiter">)</span><span class="result"> &rarr; 36</span>
+<span class="identifier">factorial</span><span class="delimiter">(</span><span class="number">5</span><span class="delimiter">)</span><span class="result"> &rarr; 120</span>
+</pre>
+</body>
+</html>
