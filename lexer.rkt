@@ -1,85 +1,70 @@
 #lang racket
 
-;; ============================================================================
 ;; lexer.rkt
-;; ----------------------------------------------------------------------------
-;; Lexical analysis (tokenization) for the Python subset.
-;;
-;; The lexer turns a source string into a flat list of tokens. Whitespace and
-;; newlines are preserved as their own tokens ('whitespace and 'newline) so
-;; that indentation and line breaks survive verbatim into the HTML <pre> body.
-;;
-;; Design: one pure recognizer per lexical category. Each recognizer takes a
-;; list of characters and returns either (list token remaining-chars) when it
-;; matches the front of the list, or #f when it does not apply. The driver
-;; `lex` is tail-recursive with an accumulator (then reversed once) so that
-;; tokenizing a long file stays efficient.
-;; ============================================================================
+;; Luis Enrique Castillo Carrillo A00842390
+;; Daniella Vazquez Esparza A00840994
+;; Damaris Paola Castrellon Carrillo A01234497
+;; Situated Problem 1
+;; 29 de Mayo del 2026
 
 (require "tokens.rkt")
 
 (provide lex)
 
-;; ----------------------------------------------------------------------------
-;; Character class predicates (pure)
-;; ----------------------------------------------------------------------------
 
-;; digit? : char -> boolean
-;; True for ASCII digits 0-9.
+;; Character class predicates (pure)
+
+
+;; digit?
 (define (digit? c)
   (and (char>=? c #\0) (char<=? c #\9)))
 
-;; letter? : char -> boolean
+
 ;; True for ASCII letters a-z / A-Z.
 (define (letter? c)
   (or (and (char>=? c #\a) (char<=? c #\z))
       (and (char>=? c #\A) (char<=? c #\Z))))
 
-;; id-start? : char -> boolean
+
 ;; True for characters allowed to start an identifier (letter or underscore).
 (define (id-start? c)
   (or (letter? c) (char=? c #\_)))
 
-;; id-continue? : char -> boolean
+
 ;; True for characters allowed inside an identifier (letter, digit, underscore).
 (define (id-continue? c)
   (or (letter? c) (digit? c) (char=? c #\_)))
 
-;; space-char? : char -> boolean
-;; True for horizontal whitespace (space, tab, carriage return) but NOT newline,
+
+;; True for horizontal whitespace but NOT newline,
 ;; which is its own significant token.
 (define (space-char? c)
   (or (char=? c #\space) (char=? c #\tab) (char=? c #\return)))
 
-;; ----------------------------------------------------------------------------
-;; Generic run consumer
-;; ----------------------------------------------------------------------------
 
-;; take-run : (char -> boolean) (listof char) -> (list string (listof char))
-;; Consumes the maximal leading run of characters satisfying pred.
-;; Receives a predicate and a char list; returns the consumed text as a string
-;; together with the remaining characters. Tail-recursive.
+;; Generic run consumer
+
+
+;; Returns the consumed text as a string
+ 
 (define (take-run pred chars)
   (let loop ([cs chars] [acc '()])
     (if (and (pair? cs) (pred (car cs)))
         (loop (cdr cs) (cons (car cs) acc))
         (list (list->string (reverse acc)) cs))))
 
-;; ----------------------------------------------------------------------------
-;; Category recognizers
-;; Each: (listof char) -> (list token (listof char)) | #f
-;; ----------------------------------------------------------------------------
 
-;; recognize-comment : consumes "#" through to (but not including) end of line.
+;; Category recognizers 
+
+
+;; recognize-comment 
 (define (recognize-comment chars)
   (if (and (pair? chars) (char=? (car chars) #\#))
       (let ([res (take-run (lambda (c) (not (char=? c #\newline))) chars)])
         (list (make-token 'comment (car res)) (cadr res)))
       #f))
 
-;; recognize-string : consumes a single- or double-quoted string. Closes on the
-;; matching quote (included), or stops at a newline / end-of-input for an
-;; unterminated string, still emitting a 'string token.
+;; recognize-string  
 (define (recognize-string chars)
   (if (and (pair? chars)
            (or (char=? (car chars) #\') (char=? (car chars) #\")))
@@ -96,8 +81,7 @@
             [else (loop (cdr cs) (cons (car cs) acc))])))
       #f))
 
-;; recognize-number : consumes an integer, with an optional fractional part
-;; ("." followed by at least one digit) to form a float.
+;; recognize-number 
 (define (recognize-number chars)
   (if (and (pair? chars) (digit? (car chars)))
       (let* ([int-part (take-run digit? chars)]
@@ -113,9 +97,7 @@
             (list (make-token 'number int-str) rest1)))
       #f))
 
-;; recognize-identifier : consumes an identifier run, then classifies it.
-;; Built-ins are checked before keywords so that "print" colors as a built-in
-;; (it appears in both sets but is highlighted distinctly as a function).
+;; recognize-identifier  
 (define (recognize-identifier chars)
   (if (and (pair? chars) (id-start? (car chars)))
       (let* ([res (take-run id-continue? chars)]
@@ -127,7 +109,7 @@
         (list (make-token type word) rest))
       #f))
 
-;; recognize-operator : tries a two-character operator first, then a single one.
+;; recognize-operator  
 (define (recognize-operator chars)
   (cond
     [(null? chars) #f]
@@ -139,33 +121,31 @@
      (list (make-token 'operator (string (car chars))) (cdr chars))]
     [else #f]))
 
-;; recognize-delimiter : consumes a single structural delimiter character.
+;; recognize-delimiter 
 (define (recognize-delimiter chars)
   (if (and (pair? chars) (delimiter-char? (string (car chars))))
       (list (make-token 'delimiter (string (car chars))) (cdr chars))
       #f))
 
-;; recognize-whitespace : consumes a run of horizontal whitespace.
+;; recognize-whitespace  
 (define (recognize-whitespace chars)
   (if (and (pair? chars) (space-char? (car chars)))
       (let ([res (take-run space-char? chars)])
         (list (make-token 'whitespace (car res)) (cadr res)))
       #f))
 
-;; recognize-newline : consumes a single newline character.
+;; recognize-newline  
 (define (recognize-newline chars)
   (if (and (pair? chars) (char=? (car chars) #\newline))
       (list (make-token 'newline "\n") (cdr chars))
       #f))
 
-;; ----------------------------------------------------------------------------
-;; Driver
-;; ----------------------------------------------------------------------------
 
-;; next-token : (listof char) -> (list token (listof char))
-;; Tries each recognizer in priority order. Any character that no recognizer
-;; accepts becomes an 'error token, which guarantees forward progress (every
-;; call consumes at least one character) so `lex` always terminates.
+;; Driver
+
+
+
+;; Tries each recognizer in priority order.
 (define (next-token chars)
   (or (recognize-comment chars)
       (recognize-string chars)
@@ -177,9 +157,7 @@
       (recognize-newline chars)
       (list (make-token 'error (string (car chars))) (cdr chars))))
 
-;; lex : string -> (listof token)
-;; Public entry point. Tokenizes the whole source string. Implemented with a
-;; tail-recursive accumulator that conses tokens in reverse, then reverses once.
+ ;; Tokenizes the whole source string.  
 (define (lex source)
   (let loop ([chars (string->list source)] [acc '()])
     (if (null? chars)

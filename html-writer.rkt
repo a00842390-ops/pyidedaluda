@@ -1,18 +1,11 @@
 #lang racket
 
-;; ============================================================================
 ;; html-writer.rkt
-;; ----------------------------------------------------------------------------
-;; HTML + CSS generation for the highlighter.
-;;
-;; Turns a flat token list into a self-contained HTML5 document whose every
-;; lexical category is color-highlighted (VS Code "Dark+" inspired palette).
-;; Syntax errors are re-tagged 'error and rendered with a wavy red underline.
-;; Evaluation results are shown as small ".result" badges at the end of the
-;; relevant source line.
-;;
-;; All functions are pure string transformations.
-;; ============================================================================
+;; Luis Enrique Castillo Carrillo A00842390
+;; Daniella Vazquez Esparza A00840994
+;; Damaris Paola Castrellon Carrillo A01234497
+;; Situated Problem 1
+;; 29 de Mayo del 2026
 
 (require "tokens.rkt")
 
@@ -24,10 +17,9 @@
          css-block
          wrap-html)
 
-;; escape-html : string -> string
-;; Escapes the three HTML-significant characters. Order matters: "&" must be
-;; replaced first, otherwise the ampersands introduced by escaping "<"/">"
-;; would themselves be double-escaped.
+
+;; Escapes the three HTML-significant characters.
+
 (define (escape-html s)
   (string-replace
    (string-replace
@@ -35,10 +27,8 @@
     "<" "&lt;")
    ">" "&gt;"))
 
-;; token->html : token -> string
-;; Renders a single token. Whitespace and newline tokens emit their raw
-;; (escaped) value so indentation and line breaks survive inside <pre>;
-;; every other token is wrapped in a <span> carrying its category as a class.
+
+;; Renders a single token.
 (define (token->html tok)
   (let ([type (token-type tok)]
         [val (token-value tok)])
@@ -49,18 +39,16 @@
                            (escape-html val)
                            "</span>")])))
 
-;; result-badge : string -> string
-;; Builds the small italic badge shown next to an evaluated expression line,
-;; e.g. "<span class=\"result\"> &rarr; 11</span>".
+
+;; Builds the small italic badge shown next to an evaluated expression line.
 (define (result-badge value-str)
   (string-append "<span class=\"result\"> &rarr; "
                  (escape-html value-str)
                  "</span>"))
 
-;; retag-errors : (listof token) (listof exact-integer) -> (listof token)
+
 ;; Produces a copy of the flat token list with the token at each index in
-;; error-indices re-tagged to type 'error (so it renders with the .error
-;; style). Pure: builds a fresh list via map over an index-paired view.
+;; error-indices re-tagged to type 'error.
 (define (retag-errors toks error-indices)
   (map (lambda (pair)
          (let ([i (car pair)]
@@ -70,11 +58,8 @@
                tok)))
        (map list (range (length toks)) toks)))
 
-;; tokens->body : (listof token) (listof (cons exact-integer string)) -> string
+
 ;; Concatenates the HTML for every token, tracking the current line index
-;; (0-based count of newlines seen). When a line that has a result badge ends
-;; (at its terminating newline, or at end-of-input), the badge HTML is appended
-;; just before the line break. `badges` is an assoc list keyed by line index.
 (define (tokens->body toks badges)
   (let loop ([ts toks] [line 0] [acc '()])
     (cond
@@ -90,9 +75,7 @@
       [else
        (loop (cdr ts) line (cons (token->html (car ts)) acc))])))
 
-;; css-block : -> string
-;; The full <style> element. Colors are the VS Code "Dark+" inspired palette
-;; specified in the build brief; documented (with rationale) in REPORT.md.
+
 (define (css-block)
   (string-append
    "<style>\n"
@@ -112,9 +95,7 @@
    "    .result     { color: #4EC9B0; font-style: italic; font-size: 0.85em; }\n"
    "</style>"))
 
-;; wrap-html : string -> string
-;; Wraps a rendered body in a complete, self-contained HTML5 document with the
-;; CSS embedded in the <head> and a single <pre> holding the highlighted code.
+;; wrap-html
 (define (wrap-html body)
   (string-append
    "<!DOCTYPE html>\n"

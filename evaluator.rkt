@@ -1,37 +1,18 @@
 #lang racket
 
-;; ============================================================================
 ;; evaluator.rkt
-;; ----------------------------------------------------------------------------
-;; A small, purely functional interpreter for the parsed AST.
-;;
-;; Core ideas
-;; ----------
-;; * eval-ast : node env -> (list value new-env). The environment is an
-;;   immutable association list; assignments return an EXTENDED env (via cons),
-;;   they never mutate. Same input always yields the same output.
-;; * Values are Racket integers / rationals / reals / booleans / strings, the
-;;   symbol 'none, closures (list 'closure params body env), and error values
-;;   (list 'eval-error message). Errors are VALUES that propagate — never
-;;   exceptions — so division by zero or an unbound name yields a badge, not a
-;;   crash.
-;; * Early `return` is modelled with a "returned" marker value that bubbles up
-;;   out of nested blocks/loops until apply-closure unwraps it.
-;; * Loops are evaluated by RECURSION (no imperative loops). `while` is capped
-;;   at MAX-ITER iterations to stay safe.
-;;
-;; Public: (evaluate program-ast) -> (list final-env badges) where badges is an
-;; assoc list (line-number . result-string) for each top-level expression.
-;; ============================================================================
+;; Luis Enrique Castillo Carrillo A00842390
+;; Daniella Vazquez Esparza A00840994
+;; Damaris Paola Castrellon Carrillo A01234497
+;; Situated Problem 1
+;; 29 de Mayo del 2026
 
 (provide evaluate result->string)
 
 ;; Safety cap on while-loop iterations.
 (define MAX-ITER 10000)
 
-;; ----------------------------------------------------------------------------
 ;; Value tagging helpers
-;; ----------------------------------------------------------------------------
 
 (define (make-error msg) (list 'eval-error msg))
 (define (eval-error? v) (and (pair? v) (eq? (car v) 'eval-error)))
@@ -43,7 +24,8 @@
 (define (returned? v) (and (pair? v) (eq? (car v) 'returned)))
 (define (returned-value v) (cadr v))
 
-;; truthy? : value -> boolean  (Python-like truthiness)
+;; truthy? : value -> boolean 
+
 (define (truthy? v)
   (cond
     [(eval-error? v) #f]
@@ -54,25 +36,24 @@
     [(null? v) #f]
     [else #t]))
 
-;; ----------------------------------------------------------------------------
-;; Environment (immutable association list)
-;; ----------------------------------------------------------------------------
 
-;; extend : env string value -> env   (new binding shadows old; never mutates)
+;; Environment  
+
+
+;; extend   
 (define (extend env name val) (cons (cons name val) env))
 
-;; lookup : string env -> value   (unbound name yields an error value)
+;; lookup 
 (define (lookup name env)
   (let ([p (assoc name env)])
     (if p (cdr p) (make-error (string-append "name '" name "' is not defined")))))
 
-;; ----------------------------------------------------------------------------
-;; Core dispatch
-;; ----------------------------------------------------------------------------
 
-;; eval-ast : node env -> (list value new-env)
-;; Evaluates a single AST node. Statement nodes thread the environment; the
-;; 'checked wrapper (parser leftover-error guard) is transparent to evaluation.
+;; Core dispatch
+
+
+ 
+;; Evaluates a single AST node. Statement nodes thread the environment;  
 (define (eval-ast node env)
   (if (not (pair? node))
       (list (make-error "invalid node") env)
@@ -97,10 +78,8 @@
         [(error)    (list (make-error (cadr node)) env)]
         [else       (list (make-error "unknown node") env)])))
 
-;; eval-stmts : (listof node) env -> (list value new-env)
-;; Evaluates a block of statements in sequence, threading the environment. If a
-;; statement produces a "returned" marker, evaluation stops and the marker is
-;; propagated so the enclosing function can unwrap it.
+ 
+;; Evaluates a block of statements in sequence, threading the environment. 
 (define (eval-stmts stmts env)
   (let loop ([ss stmts] [env env] [last 'none])
     (if (null? ss)
@@ -112,27 +91,23 @@
               (list val new-env)
               (loop (cdr ss) new-env val))))))
 
-;; ----------------------------------------------------------------------------
-;; Statements
-;; ----------------------------------------------------------------------------
 
-;; eval-assign : (list 'assign name expr lnum) env -> (list value new-env)
+;; Statements
+
+ 
 (define (eval-assign node env)
   (let* ([name (cadr node)]
          [r (eval-ast (caddr node) env)]
          [val (car r)])
     (list val (extend (cadr r) name val))))
-
-;; eval-funcdef : (list 'funcdef name params body) env -> (list 'none new-env)
-;; Stores a closure capturing the current environment. Recursion is enabled at
-;; call time by re-binding the function's own name (see apply-closure).
+ 
+;; Stores a closure capturing the current environment.  
 (define (eval-funcdef node env)
   (let ([closure (list 'closure (caddr node) (cadddr node) env)])
     (list 'none (extend env (cadr node) closure))))
 
-;; eval-if : (list 'if clauses else-block) env -> (list value new-env)
-;; Tries each (cond . block) clause in order; runs the first truthy block, else
-;; the else-block (if any). A return inside a block propagates outward.
+ 
+;; Tries each clause in order;  
 (define (eval-if node env)
   (let ([clauses (cadr node)] [else-block (caddr node)])
     (let loop ([cs clauses])
@@ -144,9 +119,8 @@
                 (eval-stmts (cdr clause) env)
                 (loop (cdr cs))))))))
 
-;; eval-while-node : (list 'while cond body) env -> (list value new-env)
-;; Recursively re-evaluates the condition and body, threading env. Capped at
-;; MAX-ITER iterations; a return inside the body propagates out.
+ 
+;; Recursively re-evaluates the condition and body, threading env.
 (define (eval-while-node node env)
   (let ([cond-ast (cadr node)] [body (caddr node)])
     (let loop ([env env] [n 0])
@@ -160,7 +134,7 @@
                (loop (cadr r) (add1 n))))]
         [else (list 'none env)]))))
 
-;; eval-for-node : (list 'for var iter body) env -> (list value new-env)
+ 
 ;; Evaluates the iterable to a list, then recurses over it binding `var` in a
 ;; freshly extended env each pass, threading assignments forward.
 (define (eval-for-node node env)
@@ -180,11 +154,10 @@
                    (list val (cadr r))
                    (loop (cdr items) (cadr r))))))])))
 
-;; ----------------------------------------------------------------------------
-;; Calls (built-ins and user-defined closures)
-;; ----------------------------------------------------------------------------
 
-;; eval-call : name (listof arg-ast) env -> (list value new-env)
+;; Calls  
+
+ 
 (define (eval-call name arg-asts env)
   (let ([args (map (lambda (a) (car (eval-ast a env))) arg-asts)])
     (cond
@@ -198,10 +171,9 @@
                        (make-error (string-append "'" name "' is not callable")))
                    env)))])))
 
-;; apply-closure : closure name (listof value) -> value
+ 
 ;; Binds parameters to arguments on top of the closure's captured env, plus the
-;; function's own name (so recursion resolves), then evaluates the body. The
-;; body's "returned" marker is unwrapped to the plain value here.
+;; function's own name, then evaluates the body.
 (define (apply-closure clo name args)
   (let* ([params (cadr clo)]
          [body (caddr clo)]
@@ -212,7 +184,7 @@
          [val (car r)])
     (if (returned? val) (returned-value val) val)))
 
-;; bind-params : (listof string) (listof value) env -> env
+ 
 ;; Pairs positional parameters with argument values.
 (define (bind-params params args env)
   (if (or (null? params) (null? args))
@@ -220,14 +192,13 @@
       (bind-params (cdr params) (cdr args)
                    (extend env (car params) (car args)))))
 
-;; builtin-fn? : is this name a supported built-in function?
+;; Figures out if the name is a supported built-in function
 (define (builtin-fn? name)
   (and (member name '("range" "len" "int" "float" "str" "abs"
                       "print" "min" "max" "sqrt")) #t))
 
-;; apply-builtin : name (listof value) -> value
-;; Errors in any argument propagate. Each built-in guards its argument types so
-;; a bad call yields an error value rather than raising.
+
+;; Errors in any argument propagate. 
 (define (apply-builtin name args)
   (cond
     [(ormap eval-error? args) (findf eval-error? args)]
@@ -255,8 +226,8 @@
     [(string=? name "print") 'none]
     [else (make-error (string-append "unknown builtin " name))]))
 
-;; build-range : (listof value) -> list | error
-;; Mirrors Python range(stop) / range(start,stop) / range(start,stop,step).
+
+;; Mirrors Python range
 (define (build-range args)
   (cond
     [(andmap exact-integer? args)
@@ -267,18 +238,18 @@
        [else (make-error "range expects 1-3 integer arguments")])]
     [else (make-error "range expects integer arguments")]))
 
-;; ----------------------------------------------------------------------------
-;; Operators
-;; ----------------------------------------------------------------------------
 
-;; eval-binop-node : (list 'binop op left right) env -> (list value new-env)
+;; Operators
+
+
+;; eval-binop-node
 (define (eval-binop-node node env)
   (let ([l (car (eval-ast (caddr node) env))]
         [r (car (eval-ast (cadddr node) env))])
     (list (apply-binop (cadr node) l r) env)))
 
-;; apply-binop : op-string value value -> value
-;; Comparisons return booleans; arithmetic guards types and division by zero.
+
+;; Comparisons return booleans
 (define (apply-binop op l r)
   (cond
     [(eval-error? l) l]
@@ -297,7 +268,7 @@
     [(string=? op "**") (expt l r)]
     [else (make-error (string-append "unknown operator " op))]))
 
-;; apply-compare : op-string value value -> boolean | error
+;; apply-compare 
 (define (apply-compare op l r)
   (cond
     [(string=? op "==") (equal-vals? l r)]
@@ -309,16 +280,16 @@
     [(string=? op ">=") (>= l r)]
     [else (make-error "unknown comparison")]))
 
-;; equal-vals? : numeric-aware equality (2 == 2.0 is true; else structural).
+;; equal-vals
 (define (equal-vals? l r)
   (if (and (number? l) (number? r)) (= l r) (equal? l r)))
 
-;; eval-unary-node : (list 'unary op operand) env -> (list value new-env)
+;; eval-unary-node 
 (define (eval-unary-node node env)
   (let ([v (car (eval-ast (caddr node) env))])
     (list (apply-unary (cadr node) v) env)))
 
-;; apply-unary : op-string value -> value
+;; apply-unary
 (define (apply-unary op v)
   (cond
     [(eval-error? v) v]
@@ -326,11 +297,11 @@
     [(string=? op "not") (not (truthy? v))]
     [else (make-error (string-append "unknown unary " op))]))
 
-;; ----------------------------------------------------------------------------
-;; Result formatting + public entry
-;; ----------------------------------------------------------------------------
 
-;; result->string : value -> string  (renders a value the way Python would)
+;; Result formatting + public entry
+
+
+;;renders a value the way Python would
 (define (result->string v)
   (cond
     [(eval-error? v) (error-msg v)]
@@ -345,9 +316,8 @@
     [(list? v) (string-append "[" (string-join (map result->string v) ", ") "]")]
     [else (format "~a" v)]))
 
-;; eval-program : (listof stmt) -> (list final-env badges)
-;; Threads the environment through every top-level statement. Each top-level
-;; expression statement contributes a (line-number . result-string) badge.
+
+;; Threads the environment through every top-level statement.
 (define (eval-program stmts)
   (let loop ([ss stmts] [env '()] [badges '()])
     (if (null? ss)
@@ -361,8 +331,8 @@
                     (cons (cons (caddr stmt) (result->string val)) badges))
               (loop (cdr ss) new-env badges))))))
 
-;; evaluate : program-ast -> (list final-env badges)
-;; Public entry point. Accepts the (program ...) node from the parser.
+
+;; Public entry point
 (define (evaluate program-ast)
   (if (and (pair? program-ast) (eq? (car program-ast) 'program))
       (eval-program (cadr program-ast))
